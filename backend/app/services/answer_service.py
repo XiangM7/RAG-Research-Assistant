@@ -26,10 +26,10 @@ def answer_question(question: str, retrieved_chunks: list[dict[str, object]]) ->
     provider = settings.llm_provider.lower()
     if provider == "openai_compatible":
         try:
-            return _answer_with_openai_compatible(question, retrieved_chunks)
+            return _attach_cost_estimate(question, retrieved_chunks, _answer_with_openai_compatible(question, retrieved_chunks))
         except Exception:
-            return _answer_locally(question, retrieved_chunks)
-    return _answer_locally(question, retrieved_chunks)
+            return _attach_cost_estimate(question, retrieved_chunks, _answer_locally(question, retrieved_chunks))
+    return _attach_cost_estimate(question, retrieved_chunks, _answer_locally(question, retrieved_chunks))
 
 
 def _answer_locally(question: str, retrieved_chunks: list[dict[str, object]]) -> dict[str, object]:
@@ -76,7 +76,13 @@ def _answer_locally(question: str, retrieved_chunks: list[dict[str, object]]) ->
             "citations": [],
         }
 
-    answer = " ".join(selected_sentences)
+    citations = build_citations(retrieved_chunks, cited_chunk_ids=cited_ids)
+    label_map = {int(citation["chunk_id"]): str(citation["source_label"]) for citation in citations}
+    answer_parts: list[str] = []
+    for index, sentence in enumerate(selected_sentences):
+        chunk_id = cited_ids[index]
+        answer_parts.append(f"{sentence} [{label_map.get(chunk_id, f'Source {index + 1}')}].")
+    answer = " ".join(answer_parts)
     citations = build_citations(retrieved_chunks, cited_chunk_ids=cited_ids)
     return {"answer": answer, "citations": citations}
 
@@ -88,7 +94,7 @@ def _answer_with_openai_compatible(question: str, retrieved_chunks: list[dict[st
     labeled_context = []
     label_to_chunk_id: dict[str, int] = {}
     for index, chunk in enumerate(retrieved_chunks, start=1):
-        label = f"C{index}"
+        label = f"Source {index}"
         label_to_chunk_id[label] = int(chunk["chunk_id"])
         location = f"page {chunk['page_number']}" if chunk["page_number"] else chunk["source_path"]
         labeled_context.append(
@@ -124,6 +130,43 @@ def _answer_with_openai_compatible(question: str, retrieved_chunks: list[dict[st
     cited_ids = [label_to_chunk_id[label] for label in payload.get("citation_labels", []) if label in label_to_chunk_id]
     citations = build_citations(retrieved_chunks, cited_chunk_ids=cited_ids)
     return {"answer": payload.get("answer", "").strip(), "citations": citations}
+
+
+def _attach_cost_estimate(
+    question: str,
+    retrieved_chunks: list[dict[str, object]],
+    payload: dict[str, object],
+) -> dict[str, object]:
+    answer = str(payload.get("answer", ""))
+    prompt_text = question + "\n" + "\n".join(str(chunk["chunk_text"]) for chunk in retrieved_chunks)
+    prompt_tokens = _estimate_tokens(prompt_text)
+    completion_tokens = _estimate_tokens(answer)
+    embedding_tokens = _estimate_tokens(question)
+    llm_cost = 0.0
+    embedding_cost = 0.0
+
+    if settings.llm_provider.lower() == "openai_compatible":
+        llm_cost = (
+            prompt_tokens / 1000 * settings.llm_prompt_cost_per_1k_tokens
+            + completion_tokens / 1000 * settings.llm_completion_cost_per_1k_tokens
+        )
+    if settings.embedding_provider.lower() == "openai_compatible":
+        embedding_cost = embedding_tokens / 1000 * settings.embedding_cost_per_1k_tokens
+
+    payload["token_usage"] = {
+        "prompt_tokens_estimate": prompt_tokens,
+        "completion_tokens_estimate": completion_tokens,
+        "embedding_tokens_estimate": embedding_tokens,
+        "total_tokens_estimate": prompt_tokens + completion_tokens + embedding_tokens,
+        "estimated_cost_usd": round(llm_cost + embedding_cost, 6),
+    }
+    return payload
+
+
+def _estimate_tokens(text: str) -> int:
+    if not text:
+        return 0
+    return max(1, len(text) // 4)
 
 
 def _extract_json_object(content: str) -> dict[str, Any]:

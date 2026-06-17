@@ -19,6 +19,7 @@ def build_citations(
         if chunk_id in seen:
             continue
         seen.add(chunk_id)
+        label = chunk.get("source_label") or f"Source {len(deduped) + 1}"
         deduped.append(
             {
                 "chunk_id": chunk_id,
@@ -27,6 +28,9 @@ def build_citations(
                 "page_number": chunk["page_number"],
                 "source_type": str(chunk["source_type"]),
                 "source_path": str(chunk["source_path"]),
+                "source_name": str(chunk.get("source_name") or chunk["document_title"]),
+                "url": chunk.get("url"),
+                "source_label": str(label),
             }
         )
 

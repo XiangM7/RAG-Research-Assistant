@@ -111,7 +111,9 @@ def build_chunks(
                 "page_number": page_number,
                 "source_type": source_type,
                 "title": title,
+                "source_name": title,
                 "source_path": source_path,
+                "url": source_path if source_type == "web" else None,
                 "section_title": section_title,
             }
 
