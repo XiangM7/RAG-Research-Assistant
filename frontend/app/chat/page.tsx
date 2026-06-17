@@ -76,7 +76,10 @@ export default function ChatPage() {
               {result?.citations.length ? (
                 result.citations.map((citation) => (
                   <div key={citation.chunk_id} className="rounded-2xl border border-ink/10 bg-white p-4">
-                    <p className="text-sm font-semibold text-ink">{citation.document_title}</p>
+                    <p className="text-sm font-semibold text-ink">
+                      {citation.source_label ? `${citation.source_label} · ` : ""}
+                      {citation.document_title}
+                    </p>
                     <p className="mt-1 text-sm text-ink/70">
                       Chunk #{citation.chunk_id}
                       {citation.page_number ? ` · Page ${citation.page_number}` : ""}
@@ -86,6 +89,23 @@ export default function ChatPage() {
                 ))
               ) : (
                 <p className="text-sm text-ink/65">No citations yet. If evidence is insufficient, the answer will say so.</p>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-6">
+            <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-coral">Token Estimate</h3>
+            <div className="mt-3 rounded-2xl border border-ink/10 bg-white p-4">
+              {result ? (
+                <div className="grid gap-2 text-sm text-ink/75 sm:grid-cols-2">
+                  <p>Prompt tokens: {result.token_usage.prompt_tokens_estimate}</p>
+                  <p>Completion tokens: {result.token_usage.completion_tokens_estimate}</p>
+                  <p>Embedding tokens: {result.token_usage.embedding_tokens_estimate}</p>
+                  <p>Total tokens: {result.token_usage.total_tokens_estimate}</p>
+                  <p>Estimated cost: ${result.token_usage.estimated_cost_usd.toFixed(6)}</p>
+                </div>
+              ) : (
+                <p className="text-sm text-ink/65">Token and cost estimates will appear after a successful query.</p>
               )}
             </div>
           </div>
@@ -100,13 +120,18 @@ export default function ChatPage() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-sm font-semibold text-ink">{chunk.document_title}</p>
                     <p className="text-xs font-semibold uppercase tracking-[0.15em] text-ink/55">
-                      Score {chunk.score.toFixed(3)}
+                      Rerank {chunk.score.toFixed(3)}
                     </p>
                   </div>
                   <p className="mt-1 text-xs text-ink/60">
+                    {chunk.source_label ? `${chunk.source_label} · ` : ""}
                     Chunk #{chunk.chunk_id}
                     {chunk.page_number ? ` · Page ${chunk.page_number}` : ""}
                     {chunk.section_title ? ` · ${chunk.section_title}` : ""}
+                  </p>
+                  <p className="mt-1 text-xs text-ink/55">
+                    Vector {chunk.vector_score?.toFixed(3) ?? "n/a"}
+                    {chunk.rerank_score != null ? ` · Rerank ${chunk.rerank_score.toFixed(3)}` : ""}
                   </p>
                   <p className="mt-3 text-sm leading-6 text-ink/75">{chunk.chunk_text}</p>
                 </div>

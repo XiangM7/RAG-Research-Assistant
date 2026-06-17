@@ -133,9 +133,14 @@ class QdrantVectorStore:
         collections = {item.name for item in self.client.get_collections().collections}
         if self.collection_name in collections:
             return
+        vector_size = (
+            settings.embedding_dimensions
+            if settings.embedding_provider.lower() == "openai_compatible"
+            else settings.hashing_dimensions
+        )
         self.client.create_collection(
             collection_name=self.collection_name,
-            vectors_config=qdrant_models.VectorParams(size=settings.hashing_dimensions, distance=qdrant_models.Distance.COSINE),
+            vectors_config=qdrant_models.VectorParams(size=vector_size, distance=qdrant_models.Distance.COSINE),
         )
 
     def upsert_chunks(self, chunk_rows: list[dict[str, Any]]) -> None:

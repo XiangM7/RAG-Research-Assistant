@@ -104,13 +104,15 @@ export default function EvalPage() {
                 <th className="px-3">Retrieval</th>
                 <th className="px-3">Citation</th>
                 <th className="px-3">Answer score</th>
+                <th className="px-3">Faithfulness</th>
+                <th className="px-3">Context precision</th>
                 <th className="px-3">Retrieved chunks</th>
               </tr>
             </thead>
             <tbody>
               {results.length === 0 ? (
                 <tr>
-                  <td className="rounded-3xl bg-sand/60 px-3 py-6 text-sm text-ink/70" colSpan={5}>
+                  <td className="rounded-3xl bg-sand/60 px-3 py-6 text-sm text-ink/70" colSpan={7}>
                     Run evals to populate result rows.
                   </td>
                 </tr>
@@ -128,6 +130,8 @@ export default function EvalPage() {
                       <PassPill ok={result.citation_correct} />
                     </td>
                     <td className="px-3 py-4 align-top">{result.answer_score.toFixed(3)}</td>
+                    <td className="px-3 py-4 align-top">{(result.faithfulness_score ?? 0).toFixed(3)}</td>
+                    <td className="px-3 py-4 align-top">{(result.context_precision_score ?? 0).toFixed(3)}</td>
                     <td className="rounded-r-3xl px-3 py-4 align-top">{result.retrieved_chunk_ids.join(", ") || "none"}</td>
                   </tr>
                 ))

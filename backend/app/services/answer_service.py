@@ -17,7 +17,7 @@ If the context does not support the answer, say that the evidence is insufficien
 Do not invent facts.
 Be concise and factual.
 Return valid JSON with this shape:
-{"answer":"string","citation_labels":["C1","C2"]}
+{"answer":"string","citation_labels":["Source 1","Source 2"]}
 Only cite labels that are supported by the context.
 """.strip()
 
@@ -81,7 +81,8 @@ def _answer_locally(question: str, retrieved_chunks: list[dict[str, object]]) ->
     answer_parts: list[str] = []
     for index, sentence in enumerate(selected_sentences):
         chunk_id = cited_ids[index]
-        answer_parts.append(f"{sentence} [{label_map.get(chunk_id, f'Source {index + 1}')}].")
+        normalized_sentence = sentence.rstrip(". ")
+        answer_parts.append(f"{normalized_sentence}. [{label_map.get(chunk_id, f'Source {index + 1}')}]")
     answer = " ".join(answer_parts)
     citations = build_citations(retrieved_chunks, cited_chunk_ids=cited_ids)
     return {"answer": answer, "citations": citations}

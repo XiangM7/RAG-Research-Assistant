@@ -1,58 +1,139 @@
-# CiteScope
+# CiteScope RAG Assistant
 
-CiteScope is a local-first MVP for grounded research assistance. Users upload PDFs or add web pages, the backend parses and chunks the content, stores chunk metadata in SQLite, indexes embeddings in Chroma, retrieves relevant evidence for a question, and returns an answer with inspectable citations and retrieved snippets. A small evaluation module runs baseline retrieval and citation checks against predefined cases.
+Built a citation-grounded RAG assistant with document ingestion, vector retrieval, reranking, hallucination evaluation, and FastAPI deployment.
 
-## Architecture Summary
+This repository now supports two usage modes:
 
-- Frontend: Next.js + TypeScript + Tailwind CSS
-- Backend: FastAPI + SQLAlchemy + Pydantic
-- Database: SQLite
-- Vector store: Chroma with persistent local storage
-- PDF parsing: PyMuPDF
-- Web parsing: `httpx` + BeautifulSoup with simple readability-style extraction heuristics
-- Default local providers:
-  - Embeddings use a deterministic `HashingVectorizer`-based embedding service
-  - Answers use deterministic extractive synthesis from retrieved evidence
-- Optional remote providers:
-  - Switch to any OpenAI-compatible chat or embedding endpoint via environment variables
+- Resume-focused mode: FastAPI + Qdrant + Streamlit + OpenAI-compatible models
+- Local-first mode: FastAPI + Chroma + deterministic local embeddings/answering for zero-key development
 
-## Folder Structure
+The project remains fully runnable locally while covering the higher-signal engineering pieces you would want on an ML or LLM engineer resume: ingestion, chunk metadata preservation, vector search, reranking, grounded answer generation, evaluation, Dockerization, and tests.
+
+## Resume Bullet
+
+Built a citation-grounded RAG assistant using FastAPI, OpenAI embeddings, Qdrant vector search, reranking, and Ragas-style evaluation to answer questions over PDFs and web pages with source-level citations.
+
+## Architecture Diagram
+
+```text
+User
+ ├─ Next.js UI (existing local UI)
+ └─ Streamlit demo UI
+        |
+        v
+     FastAPI
+        |
+        ├─ PDF parser (PyMuPDF)
+        ├─ Web parser (httpx + BeautifulSoup)
+        ├─ Chunker with page-aware metadata
+        ├─ Embedding service
+        ├─ Vector store abstraction
+        │    ├─ Qdrant (resume/demo mode)
+        │    └─ Chroma (local fallback)
+        ├─ Reranker
+        ├─ Grounded answer service
+        └─ Evaluation service
+```
+
+## Features
+
+- PDF ingestion with preserved page numbers
+- Web page ingestion with readable body extraction
+- Configurable chunk size and overlap
+- Vector retrieval with Qdrant or Chroma
+- Lightweight reranking layer on top of vector similarity
+- Grounded answers with source labels like `[Source 1]`
+- Citation objects and retrieved evidence returned in the API
+- Token and cost estimates for OpenAI-compatible mode
+- Evaluation dashboard with baseline faithfulness/relevancy/context metrics
+- Docker Compose stack with backend, frontend, and Qdrant
+- Pytest coverage for chunking, vector store behavior, and RAG pipeline output
+
+## Tech Stack
+
+- Python
+- FastAPI
+- SQLAlchemy
+- Pydantic
+- PyMuPDF
+- BeautifulSoup
+- Qdrant
+- Chroma
+- Streamlit
+- Next.js
+- Docker / Docker Compose
+- Pytest
+
+## Repository Layout
 
 ```text
 .
 ├── backend
 │   ├── app
-│   │   ├── core
-│   │   ├── db
-│   │   ├── models
-│   │   ├── routers
-│   │   ├── schemas
-│   │   ├── services
-│   │   └── utils
-│   ├── data
-│   └── requirements.txt
+│   │   ├── main.py
+│   │   ├── config.py
+│   │   ├── schemas.py
+│   │   ├── document_loader.py
+│   │   ├── chunker.py
+│   │   ├── embeddings.py
+│   │   ├── vector_store.py
+│   │   ├── reranker.py
+│   │   ├── rag_pipeline.py
+│   │   ├── evaluator.py
+│   │   └── utils.py
+│   ├── tests
+│   ├── requirements.txt
+│   └── Dockerfile
 ├── frontend
-│   ├── app
-│   ├── components
-│   └── lib
+│   ├── streamlit_app.py
+│   ├── requirements.txt
+│   ├── Dockerfile
+│   └── app/               # bonus Next.js UI kept from the local-first MVP
+├── data
+│   └── sample_docs
+├── evals
+│   └── sample_eval_questions.json
+├── docker-compose.yml
+├── Makefile
 └── .env.example
 ```
 
-## Setup Instructions
+## Environment Variables
 
-### 1. Backend
+Core variables are listed in [.env.example](/Users/xiangmao/CiteScope/.env.example) and [backend/.env.example](/Users/xiangmao/CiteScope/backend/.env.example).
+
+Important ones:
+
+- `OPENAI_API_KEY`
+- `OPENAI_MODEL`
+- `OPENAI_EMBEDDING_MODEL`
+- `VECTOR_STORE_PROVIDER`
+- `QDRANT_HOST`
+- `QDRANT_PORT`
+- `QDRANT_COLLECTION`
+- `BACKEND_URL`
+- `NEXT_PUBLIC_API_BASE_URL`
+
+## Local Run
+
+### Backend
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r backend/requirements.txt
 cp backend/.env.example backend/.env
-uvicorn app.main:app --reload --app-dir backend
+PYTHONPATH=backend uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-The backend starts on `http://localhost:8000`.
+### Streamlit Frontend
 
-### 2. Frontend
+```bash
+pip install -r frontend/requirements.txt
+streamlit run frontend/streamlit_app.py
+```
+
+### Next.js Frontend
 
 ```bash
 cd frontend
@@ -61,106 +142,29 @@ cp .env.local.example .env.local
 npm run dev
 ```
 
-The frontend starts on `http://localhost:3000`.
+## Docker Run
 
-## Environment Variables
+```bash
+docker compose up --build
+```
 
-### Backend
+Then open:
 
-- `DATABASE_URL`: SQLite connection string. Default points at `backend/data/citescope.db`.
-- `UPLOADS_DIR`: local directory for uploaded PDFs.
-- `CHROMA_DIR`: local directory for persistent Chroma data.
-- `CORS_ORIGINS`: comma-separated frontend origins.
-- `CHUNK_SIZE_CHARS`: paragraph chunk target size.
-- `CHUNK_OVERLAP_CHARS`: overlap copied into the next chunk.
-- `RETRIEVAL_TOP_K`: default number of retrieved chunks.
-- `REQUEST_TIMEOUT_SECONDS`: timeout for web fetches and remote model calls.
-- `HASHING_DIMENSIONS`: dimensions for the local deterministic embedding service.
+- FastAPI docs: `http://localhost:8000/docs`
+- Streamlit app: `http://localhost:8501`
 
-### Answer Provider
+## API Endpoints
 
-- `LLM_PROVIDER`: `local` or `openai_compatible`.
-- `LLM_BASE_URL`: base URL for an OpenAI-compatible chat endpoint.
-- `LLM_API_KEY`: bearer token for the chat endpoint.
-- `LLM_MODEL`: model name for the chat endpoint.
+Primary compatibility endpoints:
 
-### Embedding Provider
+- `GET /`
+- `POST /ingest/pdf`
+- `POST /ingest/url`
+- `POST /ask`
+- `POST /eval/run`
+- `POST /collection/clear`
 
-- `EMBEDDING_PROVIDER`: `local` or `openai_compatible`.
-- `EMBEDDING_BASE_URL`: base URL for an OpenAI-compatible embeddings endpoint.
-- `EMBEDDING_API_KEY`: bearer token for the embeddings endpoint.
-- `EMBEDDING_MODEL`: model name for the embeddings endpoint.
-
-### Frontend
-
-- `NEXT_PUBLIC_API_BASE_URL`: FastAPI base URL. Defaults to `http://localhost:8000`.
-
-## How Ingestion Works
-
-1. `POST /documents/upload` stores PDF files on the local filesystem and creates a `documents` row with status `uploaded`.
-2. `POST /documents/web` stores a web source row with the original URL and status `uploaded`.
-3. `POST /documents/{document_id}/index` parses the source:
-   - PDFs are read with PyMuPDF page by page.
-   - Web pages are fetched with `httpx` and reduced to readable body text using BeautifulSoup heuristics.
-4. The chunker groups paragraphs into configurable chunks with overlap.
-5. Each chunk stores:
-   - `document_id`
-   - `chunk_index`
-   - `page_number` for PDFs when available
-   - `section_title`
-   - `metadata_json`
-6. Chunks are inserted into SQLite and then upserted into Chroma with matching metadata.
-7. Successful documents move to `indexed`. Failures move to `failed`.
-
-## How Retrieval Works
-
-1. The embedding service converts all chunks into vectors.
-2. Chroma persists those vectors locally.
-3. `POST /chat/ask` embeds the incoming question and retrieves top-k chunks.
-4. The API returns both the answer and the retrieved chunk payloads so retrieval remains visible in the UI.
-
-The default local embedding service is intentionally deterministic and inspectable. It uses a hashing vectorizer rather than a neural embedding model so the project runs locally without external dependencies. You can switch to a remote embedding endpoint later by setting `EMBEDDING_PROVIDER=openai_compatible`.
-
-## How Grounded Answers Work
-
-1. Retrieved chunks are passed to the answer service.
-2. The answer service uses a strict grounded-answer prompt when `LLM_PROVIDER=openai_compatible`.
-3. The default `local` answer provider ranks question-relevant sentences from retrieved chunks and builds a concise extractive answer from that evidence only.
-4. If no sentence is sufficiently supported, the answer explicitly says evidence is insufficient.
-
-This keeps the MVP runnable out of the box while preserving a clean provider abstraction for later LLM upgrades.
-
-## How Citations Work
-
-- Citations are always built from retrieved chunk metadata.
-- PDF citations include document title, chunk id, and page number when available.
-- Web citations include document title, chunk id, and source URL.
-- The chat UI shows both the compact citation list and the full retrieved evidence snippets.
-
-## How Evaluation Works
-
-- After a document is indexed, CiteScope auto-generates a few lightweight eval cases from representative chunks.
-- Each eval case stores:
-  - `question`
-  - `reference_answer`
-  - `expected_document_id`
-  - `expected_page_numbers`
-- `POST /eval/run` executes all eval cases through the same retrieval and answer pipeline.
-- Each result stores:
-  - `retrieved_chunk_ids`
-  - `answer_text`
-  - `citation_json`
-  - `retrieval_hit`
-  - `citation_correct`
-  - `answer_score`
-
-Scoring is intentionally simple:
-
-- `retrieval_hit` checks whether retrieved chunks include the expected document and page.
-- `citation_correct` checks whether returned citations include the expected document and page.
-- `answer_score` is a token-overlap heuristic against the reference answer.
-
-## Main Routes
+Extended document workflow endpoints:
 
 - `POST /documents/upload`
 - `POST /documents/web`
@@ -169,23 +173,61 @@ Scoring is intentionally simple:
 - `POST /documents/{document_id}/index`
 - `POST /chat/ask`
 - `GET /eval/cases`
-- `POST /eval/run`
 - `GET /eval/results`
 
-## Known Limitations
+## Example Workflow
 
-- The default `local` answer provider is extractive, not a full generative LLM.
-- The default `local` embedding provider is lexical and deterministic, not semantic in the same way as modern neural embeddings.
-- No OCR is included for scanned PDFs.
-- Web extraction is heuristic and may be imperfect on heavily scripted sites.
-- Eval cases are auto-generated from indexed text for MVP simplicity rather than hand-curated.
-- There is no authentication or multi-user separation.
+1. Upload a PDF or submit a URL.
+2. The backend parses content and preserves page-aware metadata.
+3. Chunks are embedded and stored in Qdrant or Chroma.
+4. Ask a question through `/ask` or the UI.
+5. The backend retrieves top-k chunks, reranks them, and generates a grounded answer.
+6. The response includes:
+   - answer text
+   - citation objects
+   - retrieved chunks
+   - similarity/rerank scores
+   - token/cost estimate
+
+## Evaluation
+
+The repo includes [evals/sample_eval_questions.json](/Users/xiangmao/CiteScope/evals/sample_eval_questions.json) and a lightweight evaluation layer that reports:
+
+- `retrieval_hit`
+- `citation_correct`
+- `answer_score`
+- `faithfulness_score`
+- `answer_relevancy_score`
+- `context_precision_score`
+- `context_recall_score`
+
+This is intentionally a pragmatic MVP evaluator. It is Ragas-style in output shape, but implemented locally so the app remains runnable even without heavyweight evaluation dependencies.
+
+## Tests
+
+Run:
+
+```bash
+PYTHONPATH=backend .venv/bin/pytest backend/tests -q
+```
+
+Covered areas:
+
+- chunk metadata preservation
+- vector store upsert/query behavior
+- grounded RAG pipeline output
+
+## Known Tradeoffs
+
+- Qdrant support is included for the resume-focused stack, but the repo still keeps Chroma as a local fallback.
+- The evaluation layer is heuristic rather than a full Ragas integration.
+- The existing Next.js UI is preserved because it is useful, but the Dockerized demo frontend is Streamlit to match the alternate project requirement more closely.
+- OpenAI usage is configurable; if you leave providers in `local` mode, no OpenAI API calls are made.
 
 ## Future Improvements
 
-- Add OCR fallback for scanned PDFs.
-- Support manual eval case authoring in the UI.
-- Add PDF page preview links and source detail views.
-- Add reranking and hybrid lexical/vector retrieval.
-- Add streaming answers and richer citation formatting.
-- Support collections, tagging, and source deletion workflows.
+- Add true neural reranking
+- Add first-class Ragas integration
+- Add citation click-through previews for PDFs
+- Add batch eval dataset import/export
+- Add hybrid BM25 + vector retrieval

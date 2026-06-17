@@ -1,0 +1,9 @@
+[
+  {
+    "question": "What core claim does the indexed source make?",
+    "reference_answer": "The answer should summarize the main supported claim from the indexed document.",
+    "expected_document_title_contains": "",
+    "expected_page_numbers": [],
+    "notes": "Generic smoke-test eval that becomes more precise when a matching document title is provided."
+  }
+]

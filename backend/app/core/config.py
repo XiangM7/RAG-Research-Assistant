@@ -45,6 +45,7 @@ class Settings:
     retrieval_top_k: int = int(os.getenv("RETRIEVAL_TOP_K", "5"))
     request_timeout_seconds: float = float(os.getenv("REQUEST_TIMEOUT_SECONDS", "45"))
     hashing_dimensions: int = int(os.getenv("HASHING_DIMENSIONS", "1024"))
+    embedding_dimensions: int = int(os.getenv("EMBEDDING_DIMENSIONS", "1536"))
     vector_store_provider: str = os.getenv("VECTOR_STORE_PROVIDER", "chroma")
     qdrant_host: str = os.getenv("QDRANT_HOST", "localhost")
     qdrant_port: int = int(os.getenv("QDRANT_PORT", "6333"))

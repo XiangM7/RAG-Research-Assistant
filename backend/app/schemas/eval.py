@@ -32,6 +32,10 @@ class EvalResultSchema(BaseModel):
     retrieval_hit: bool
     citation_correct: bool
     answer_score: float
+    faithfulness_score: float | None = None
+    answer_relevancy_score: float | None = None
+    context_precision_score: float | None = None
+    context_recall_score: float | None = None
     created_at: datetime
 
 
